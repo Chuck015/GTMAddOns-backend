@@ -10,17 +10,20 @@ import { execFileSync } from "node:child_process";
 
 // Must match the mod's Probes.EVENTS and Rule.parse.
 const EVENTS = ["damage", "melee_hit", "melee_hit_me", "combo_msg", "recover_msg", "cooldown", "action_bar", "title", "subtitle", "sound",
-	"particle", "click", "shot", "shot_result", "move", "swap",
-	"health", "hotbar", "sprint", "velocity", "boost_press", "boost", "jetpack_tap", "jetpack_start", "near", "fight_start", "fight_end"];
+	"particle", "click", "shot", "shot_result", "move", "swap", "melee_click", "opening_end",
+	"health", "hotbar", "sprint", "velocity", "boost_press", "boost", "jetpack_tap", "jetpack_start", "near", "fight_start", "fight_end", "sight", "reveal"];
 const OPS = ["count", "value", "between", "by", "bucket"];
-const MAX_RULES = 64, MAX_BYTES = 64 * 1024;
+// The mod runs at most MAX_RULES rules (Probes.MAX_RULES) and skips switched-off ones before counting, so the limit is on rules that
+// are on; MAX_STORED caps the whole list, off ones included.
+const MAX_RULES = 64, MAX_STORED = 160, MAX_BYTES = 64 * 1024;
 
 const text = readFileSync(new URL("../remote-config.json", import.meta.url), "utf8");
 const config = JSON.parse(text);
 const problems = [];
 if (!Number.isInteger(config.version)) problems.push("version must be a whole number (raise it on every change)");
 const rules = Array.isArray(config.probes) ? config.probes : [];
-if (rules.length > MAX_RULES) problems.push(`at most ${MAX_RULES} probes`);
+if (rules.filter((r) => r?.enabled !== false).length > MAX_RULES) problems.push(`at most ${MAX_RULES} probes switched on`);
+if (rules.length > MAX_STORED) problems.push(`at most ${MAX_STORED} probes in all`);
 const ids = new Set();
 for (const r of rules) {
 	const name = r?.id ?? "(no id)";
